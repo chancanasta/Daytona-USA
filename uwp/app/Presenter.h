@@ -20,19 +20,24 @@ public:
     bool init(const winrt::Windows::UI::Core::CoreWindow& window, std::string& err);
     int width() const { return w_; }   // back buffer, pixels
     int height() const { return h_; }
-    // Uploads `pixels` (srcW x srcH, 0xAARRGGBB), draws them into `rect` (back-buffer pixels) and presents with vsync.
-    // Returns false if the device was lost.
-    // overlay (optional): drawn over the picture at the top left, 1:1 in window pixels. capture (optional): receives the
-    // finished back buffer (w x h, 0xAARRGGBB) just before it is presented, for the self-test.
-    bool draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rect, bool smoothing, bool crt,
-              const OverlayImage* overlay = nullptr, std::vector<uint32_t>* capture = nullptr);
-    bool clear(float r, float g, float b);   // a flat colour, presented
+    // One frame: beginFrame (resize if the window changed, bind and clear the back buffer to black), then any of drawGame /
+    // drawOverlay, UI drawing through context(), and endFrame (optionally capturing the back buffer, then present with vsync).
+    // endFrame returns false if the device was lost.
+    bool beginFrame();
+    // Uploads `pixels` (srcW x srcH, 0xAARRGGBB) and draws them into `rect` (back-buffer pixels). dim 0..1 darkens the picture.
+    bool drawGame(const uint32_t* pixels, int srcW, int srcH, const Rect& rect, bool smoothing, bool crt, float dim = 0.f);
+    // The speed overlay at the top left, 1:1 in window pixels.
+    bool drawOverlay(const OverlayImage&);
+    bool endFrame(std::vector<uint32_t>* capture = nullptr);   // capture: the finished back buffer (w x h, 0xAARRGGBB)
+
+    ID3D11Device* device() const { return dev_.get(); }
+    ID3D11DeviceContext* context() const { return ctx_.get(); }
 
 private:
     bool resizeIfNeeded();
     bool makeTexture(int w, int h);
-    bool drawOverlay(const OverlayImage&);
     void capture(std::vector<uint32_t>&);
+    void bindPipeline();
     bool makeTarget();
     void backBufferPixels(int& w, int& h) const;
 

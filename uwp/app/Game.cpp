@@ -46,6 +46,7 @@ bool Game::start(const std::string& romPath, const std::string& saveDir, const S
     spring_ = 7.f / 31.f;
     dirtyWait_ = 0;
     fresh_ = !std::filesystem::exists(dir_ + "ioboard_eeprom.bin");
+    setupFrame_ = 0;
     loadFile(dir_ + "ioboard_eeprom.bin", loop_->board().io().eeprom);
     loadFile(dir_ + "backup_ram.bin", loop_->board().backup_ram());
     applySettings(settings);
@@ -87,21 +88,28 @@ void Game::takeAudio(AudioQueue& q, const Settings& s) {
     }
 }
 
-void Game::runCabinetSetup(const std::function<void(float)>& progress) {
-    if (!loop_) return;
-    for (uint64_t f = 0; f < kCabinetSetupFrames; ++f) {
-        loop_->run_frame(cabinetSetupInputs(f));
+float Game::stepCabinetSetup(int frames) {
+    if (!loop_ || !fresh_) return 1.f;
+    for (int i = 0; i < frames && setupFrame_ < kCabinetSetupFrames; ++i, ++setupFrame_) {
+        loop_->run_frame(cabinetSetupInputs(setupFrame_));
         if (snd::SoundBoard* sb = loop_->sound()) { sb->take_fm(); sb->take_pcm(); } // nobody is listening yet
-        if (progress && f % 50 == 0) progress(float(f) / float(kCabinetSetupFrames));
     }
+    if (setupFrame_ < kCabinetSetupFrames) return float(setupFrame_) / float(kCabinetSetupFrames);
     fresh_ = false;
     save();
+    return 1.f;
 }
 
 void Game::save() {
     if (!loop_) return;
     saveFile(dir_ + "ioboard_eeprom.bin", loop_->board().io().eeprom);
     saveFile(dir_ + "backup_ram.bin", loop_->board().backup_ram());
+}
+
+void Game::stop() {
+    if (!loop_) return;
+    save();
+    loop_.reset();
 }
 
 bool Game::reset() {

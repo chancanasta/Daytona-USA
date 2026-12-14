@@ -78,13 +78,13 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
 endif()
 
 # ---- platform-neutral core (unit-tested on the desktop) ----
-add_library(uwpcore STATIC core/Settings.cpp core/InputMapper.cpp core/Pacing.cpp core/AudioQueue.cpp core/RomStore.cpp core/CabinetSetup.cpp core/PerfMeter.cpp core/Overlay.cpp ${UP}/src/app/pacing.cpp)
+add_library(uwpcore STATIC core/Settings.cpp core/InputMapper.cpp core/Pacing.cpp core/AudioQueue.cpp core/RomStore.cpp core/CabinetSetup.cpp core/PerfMeter.cpp core/Overlay.cpp core/RomMessages.cpp core/PadCapture.cpp core/SettingsMenu.cpp ${UP}/src/app/pacing.cpp)
 target_include_directories(uwpcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${UP}/platform/vita) # platform/vita/audio_rate.h only (SDL-free header)
 target_link_libraries(uwpcore PUBLIC daytona_runtime)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     enable_testing()
-    add_executable(uwp_tests tests/test_main.cpp tests/SettingsTests.cpp tests/InputMapperTests.cpp tests/PacingTests.cpp tests/AudioQueueTests.cpp tests/RomStoreTests.cpp tests/CabinetSetupTests.cpp tests/PerfTests.cpp)
+    add_executable(uwp_tests tests/test_main.cpp tests/SettingsTests.cpp tests/InputMapperTests.cpp tests/PacingTests.cpp tests/AudioQueueTests.cpp tests/RomStoreTests.cpp tests/CabinetSetupTests.cpp tests/PerfTests.cpp tests/UiModelTests.cpp)
     target_include_directories(uwp_tests PRIVATE third_party)
     target_link_libraries(uwp_tests PRIVATE uwpcore daytona_gen)
     add_test(NAME uwp_tests COMMAND uwp_tests)
@@ -103,18 +103,35 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
         COMMAND ${FXC} /nologo /T ps_4_0 /E PSMain /O3 /Fh ${SHADER_DIR}/Present_ps.h /Vn g_PresentPS ${CMAKE_CURRENT_SOURCE_DIR}/app/Present.hlsl
         DEPENDS app/Present.hlsl
         COMMENT "Compiling Present.hlsl")
+    add_custom_command(OUTPUT ${SHADER_DIR}/ImGui_vs.h ${SHADER_DIR}/ImGui_ps.h
+        COMMAND ${FXC} /nologo /T vs_4_0 /E VSMain /O3 /Fh ${SHADER_DIR}/ImGui_vs.h /Vn g_ImGuiVS ${CMAKE_CURRENT_SOURCE_DIR}/app/ImGui.hlsl
+        COMMAND ${FXC} /nologo /T ps_4_0 /E PSMain /O3 /Fh ${SHADER_DIR}/ImGui_ps.h /Vn g_ImGuiPS ${CMAKE_CURRENT_SOURCE_DIR}/app/ImGui.hlsl
+        DEPENDS app/ImGui.hlsl
+        COMMENT "Compiling ImGui.hlsl")
+
+    # Dear ImGui (pinned with the upstream checkout) with our DX11 backend (precompiled shaders; scripts/make-imgui-backend.py).
+    set(IMGUI_DIR ${UP}/extern/imgui)
+    add_library(imgui_uwp STATIC
+        ${IMGUI_DIR}/imgui.cpp ${IMGUI_DIR}/imgui_draw.cpp ${IMGUI_DIR}/imgui_tables.cpp ${IMGUI_DIR}/imgui_widgets.cpp
+        third_party/imgui_impl_dx11_uwp.cpp ${SHADER_DIR}/ImGui_vs.h ${SHADER_DIR}/ImGui_ps.h)
+    target_include_directories(imgui_uwp PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends PRIVATE ${SHADER_DIR})
+    target_compile_definitions(imgui_uwp PUBLIC IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS IMGUI_DISABLE_WIN32_FUNCTIONS)
+    target_link_libraries(imgui_uwp PUBLIC d3d11 dxgi)
 
     set(ASSETS
         app/Assets/StoreLogo.png app/Assets/Square44x44Logo.png app/Assets/Square150x150Logo.png
         app/Assets/Wide310x150Logo.png app/Assets/SplashScreen.png)
+    set(FONT ${UP}/extern/imgui/misc/fonts/Roboto-Medium.ttf)
     add_executable(DaytonaUSA WIN32
-        app/App.cpp app/Game.cpp app/Presenter.cpp app/AudioOut.cpp app/Gamepads.cpp app/Diag.cpp
+        app/App.cpp app/Game.cpp app/Presenter.cpp app/AudioOut.cpp app/Gamepads.cpp app/Diag.cpp app/UsbImport.cpp app/Ui.cpp app/Screens.cpp
         ${SHADER_DIR}/Present_vs.h ${SHADER_DIR}/Present_ps.h
         app/Package.appxmanifest ${ASSETS})
     target_include_directories(DaytonaUSA PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${SHADER_DIR} ${UP})
-    target_link_libraries(DaytonaUSA PRIVATE uwpcore daytona_gen daytona_runtime d3d11 dxgi xaudio2 WindowsApp)
+    target_link_libraries(DaytonaUSA PRIVATE uwpcore daytona_gen daytona_runtime imgui_uwp d3d11 dxgi xaudio2 WindowsApp)
     target_compile_definitions(DaytonaUSA PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
     set_target_properties(DaytonaUSA PROPERTIES VS_WINDOWS_TARGET_PLATFORM_MIN_VERSION 10.0.17763.0)
     set_source_files_properties(${ASSETS} PROPERTIES VS_DEPLOYMENT_CONTENT 1 VS_DEPLOYMENT_LOCATION "Assets")
     set_source_files_properties(app/Package.appxmanifest PROPERTIES VS_DEPLOYMENT_CONTENT 1)
+    target_sources(DaytonaUSA PRIVATE ${FONT})
+    set_source_files_properties(${FONT} PROPERTIES VS_DEPLOYMENT_CONTENT 1 VS_DEPLOYMENT_LOCATION "Assets")
 endif()

@@ -83,7 +83,11 @@ struct Diag::Impl {
     uint64_t frames = 3000;
     std::vector<uint64_t> shots;
     std::vector<std::pair<uint64_t, int>> aspects, overlays;
-    std::vector<uint64_t> windowShots;
+    std::vector<uint64_t> windowShots, tickShots;
+    struct PadEv { uint64_t tick, len; uint32_t bits; };
+    std::vector<PadEv> pads;
+    uint64_t ticks = 0;
+    std::string usb;
     struct Shot { uint64_t frame; int width; uint64_t hash; size_t nonblack; };
     std::vector<Shot> taken;
     struct Asp { uint64_t frame; int width; };
@@ -106,6 +110,18 @@ bool Diag::load(const std::string& dir) {
         if (k == "frames") in >> p->frames;
         else if (k == "shot") { uint64_t f; if (in >> f) p->shots.push_back(f); }
         else if (k == "overlay") { uint64_t f; int on; if (in >> f >> on) p->overlays.push_back({f, on}); }
+        else if (k == "ticks") in >> p->ticks;
+        else if (k == "tickshot") { uint64_t f; if (in >> f) p->tickShots.push_back(f); }
+        else if (k == "usb") in >> p->usb;
+        else if (k == "pad") {
+            uint64_t t; std::string name; uint64_t len = 4;
+            if (in >> t >> name) {
+                in >> len;
+                static const struct { const char* n; Pad p; } names[] = {{"a", Pad::A}, {"b", Pad::B}, {"x", Pad::X}, {"y", Pad::Y}, {"lb", Pad::LB}, {"rb", Pad::RB},
+                    {"menu", Pad::Start}, {"view", Pad::View}, {"up", Pad::Up}, {"down", Pad::Down}, {"left", Pad::Left}, {"right", Pad::Right}};
+                for (auto& n : names) if (name == n.n) p->pads.push_back({t, len, padBit(n.p)});
+            }
+        }
         else if (k == "windowshot") { uint64_t f; if (in >> f) p->windowShots.push_back(f); }
         else if (k == "aspect") { uint64_t f; int a; if (in >> f >> a) p->aspects.push_back({f, a}); }
     }
@@ -136,6 +152,47 @@ void Diag::saveWindowShot(uint64_t frame, const std::vector<uint32_t>& argb, int
     const std::string name = "selftest-window-" + std::to_string(frame) + ".png";
     writePng(dir_ + name, argb.data(), w, h);
     shots_.push_back(name);
+}
+
+bool Diag::hasPadScript() const { return active_ && !p_->pads.empty(); }
+
+PadState Diag::scriptedPad(uint64_t tick, double now) {
+    PadState s;
+    s.id = 0x5E1F;
+    s.connected = true;
+    for (auto& e : p_->pads) if (tick >= e.tick && tick < e.tick + e.len) s.buttons |= e.bits;
+    if (s.buttons) lastPadActive_ = now;
+    s.lastActive = lastPadActive_;
+    return s;
+}
+
+bool Diag::tickShotAt(uint64_t tick) const {
+    for (uint64_t t : p_->tickShots) if (t == tick) return true;
+    return false;
+}
+
+void Diag::saveTickShot(uint64_t tick, const std::vector<uint32_t>& argb, int w, int h) {
+    if (argb.size() < size_t(w) * size_t(h)) return;
+    const std::string name = "selftest-tick-" + std::to_string(tick) + ".png";
+    writePng(dir_ + name, argb.data(), w, h);
+    shots_.push_back(name);
+}
+
+std::string Diag::usbFolder() const { return active_ && !p_->usb.empty() ? p_->usb : std::string(); }
+
+bool Diag::onTick(uint64_t tick, double wall) {
+    if (finished_) return true;
+    if (!p_->ticks || tick < p_->ticks) return false;
+    std::ostringstream o;
+    o << "ticks=" << tick << "\n" << "wall_seconds=" << wall - (t0_ < 0 ? wall : t0_) << "\n";
+    for (auto& n : notes_) o << "note " << n << "\n";
+    for (auto& s : shots_) o << "file " << s << "\n";
+    const std::string tmp = dir_ + "selftest-result.tmp", fin = dir_ + "selftest-result.txt";
+    { std::ofstream r(tmp, std::ios::trunc); r << o.str(); }
+    std::remove(fin.c_str());
+    std::rename(tmp.c_str(), fin.c_str());
+    finished_ = true;
+    return true;
 }
 
 bool Diag::onFrame(const Game& g, const AudioOut& out, const AudioQueue& q, double wall, uint64_t rel) {

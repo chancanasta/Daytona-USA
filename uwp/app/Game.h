@@ -36,10 +36,12 @@ public:
 
     // True when there were no saved settings at start: the game is still at its factory settings (a linked pair).
     bool fresh() const { return fresh_; }
-    // Runs the cabinet setup script from power-on, headless, then saves. progress(0..1) is called every 50 frames.
-    void runCabinetSetup(const std::function<void(float)>& progress = {});
+    // The cabinet setup script, headless, a few frames per call so the screen stays alive. Returns progress 0..1;
+    // at 1 the settings are saved and fresh() is false.
+    float stepCabinetSetup(int frames);
 
     void save();   // EEPROM (settings, rankings) and backup RAM, written to a temp file then renamed
+    void stop();   // saves and unloads the game (back to the title)
     bool reset();  // a cold boot of the same ROM; saves kept
 
 private:
@@ -49,6 +51,7 @@ private:
     Settings settings_;
     float speed_ = 0.f, spring_ = 7.f / 31.f;
     bool fresh_ = false;
+    uint64_t setupFrame_ = 0;
     int dirtyWait_ = 0; // frames until a pending EEPROM change is written out
 };
 

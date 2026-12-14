@@ -3,6 +3,7 @@
 // "aspect <frame> <0-3>" lines), dumps PNG frames, and writes LocalState\selftest-result.txt before it exits.
 #pragma once
 
+#include "core/InputMapper.h"
 #include "core/Settings.h"
 #include "runtime/m2_board.h"
 
@@ -38,6 +39,16 @@ public:
     bool onFrame(const Game&, const AudioOut&, const AudioQueue&, double wallSeconds, uint64_t rel);
     void note(const std::string& line) { notes_.push_back(line); }
 
+    // ---- tick-based directives, for driving the UI (ticks are display ticks since launch) ----
+    // "ticks <n>": end the run after n ticks. "pad <tick> <button> [len]": a scripted pad button held len ticks (default 4).
+    // "tickshot <tick>": a picture of the whole window. "usb <folder>": treat that folder under LocalState as the USB drive.
+    bool hasPadScript() const;
+    PadState scriptedPad(uint64_t tick, double nowSeconds);
+    bool tickShotAt(uint64_t tick) const;
+    void saveTickShot(uint64_t tick, const std::vector<uint32_t>& argb, int w, int h);
+    std::string usbFolder() const;                 // "" if none
+    bool onTick(uint64_t tick, double wallSeconds); // true once the run is complete (the result file has been written)
+
 private:
     struct Impl;
     std::shared_ptr<Impl> p_;
@@ -48,6 +59,7 @@ private:
     uint64_t n_ = 0, run0_ = 0;
     std::vector<std::string> shots_;
     bool finished_ = false;
+    double lastPadActive_ = 0;
 };
 
 } // namespace dusa

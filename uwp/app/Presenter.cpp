@@ -117,17 +117,19 @@ bool Presenter::makeTexture(int w, int h) {
     return true;
 }
 
-bool Presenter::clear(float r, float g, float b) {
-    if (!resizeIfNeeded()) return false;
-    const float c[4] = {r, g, b, 1.f};
-    ID3D11RenderTargetView* rtvs[] = {rtv_.get()};
-    ctx_->OMSetRenderTargets(1, rtvs, nullptr);
-    ctx_->ClearRenderTargetView(rtv_.get(), c);
-    const HRESULT hr = swap_->Present(1, 0);
-    return hr != DXGI_ERROR_DEVICE_REMOVED && hr != DXGI_ERROR_DEVICE_RESET;
+void Presenter::bindPipeline() {
+    ctx_->RSSetState(raster_.get());
+    ctx_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+    ctx_->IASetInputLayout(nullptr);
+    ctx_->VSSetShader(vs_.get(), nullptr, 0);
+    ctx_->PSSetShader(ps_.get(), nullptr, 0);
+    ID3D11Buffer* cbs[] = {cb_.get()};
+    ctx_->VSSetConstantBuffers(0, 1, cbs);
+    ctx_->PSSetConstantBuffers(0, 1, cbs);
 }
 
 bool Presenter::drawOverlay(const OverlayImage& o) {
+    bindPipeline();
     if (!ovTex_ || o.w != ovW_ || o.h != ovH_) {
         ovSrv_ = nullptr; ovTex_ = nullptr;
         D3D11_TEXTURE2D_DESC td{};
@@ -179,9 +181,19 @@ void Presenter::capture(std::vector<uint32_t>& out) {
     ctx_->Unmap(stage.get(), 0);
 }
 
-bool Presenter::draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rect, bool smoothing, bool crt,
-                     const OverlayImage* overlay, std::vector<uint32_t>* cap) {
-    if (!resizeIfNeeded() || !makeTexture(srcW, srcH)) return false;
+bool Presenter::beginFrame() {
+    if (!resizeIfNeeded()) return false;
+    const float black[4] = {0, 0, 0, 1};
+    ID3D11RenderTargetView* rtvs[] = {rtv_.get()};
+    ctx_->OMSetRenderTargets(1, rtvs, nullptr);
+    ctx_->ClearRenderTargetView(rtv_.get(), black);
+    const D3D11_VIEWPORT vp{0, 0, float(w_), float(h_), 0, 1};
+    ctx_->RSSetViewports(1, &vp);
+    return true;
+}
+
+bool Presenter::drawGame(const uint32_t* pixels, int srcW, int srcH, const Rect& rect, bool smoothing, bool crt, float dim) {
+    if (!makeTexture(srcW, srcH)) return false;
 
     D3D11_MAPPED_SUBRESOURCE m{};
     if (FAILED(ctx_->Map(tex_.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return false;
@@ -196,33 +208,23 @@ bool Presenter::draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rec
     p.rect[3] = 1.f - 2.f * (rect.y + rect.h) / float(h_);      // bottom
     p.info[0] = float(srcH);
     p.info[1] = crt ? 1.f : 0.f;
+    p.info[3] = std::clamp(dim, 0.f, 1.f);
     if (FAILED(ctx_->Map(cb_.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return false;
     std::memcpy(m.pData, &p, sizeof p);
     ctx_->Unmap(cb_.get(), 0);
 
-    const float black[4] = {0, 0, 0, 1};
-    ID3D11RenderTargetView* rtvs[] = {rtv_.get()};
-    ctx_->OMSetRenderTargets(1, rtvs, nullptr);
-    ctx_->ClearRenderTargetView(rtv_.get(), black);
-    const D3D11_VIEWPORT vp{0, 0, float(w_), float(h_), 0, 1};
-    ctx_->RSSetViewports(1, &vp);
-    ctx_->RSSetState(raster_.get());
-    ctx_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-    ctx_->IASetInputLayout(nullptr);
-    ctx_->VSSetShader(vs_.get(), nullptr, 0);
-    ctx_->PSSetShader(ps_.get(), nullptr, 0);
-    ID3D11Buffer* cbs[] = {cb_.get()};
-    ctx_->VSSetConstantBuffers(0, 1, cbs);
-    ctx_->PSSetConstantBuffers(0, 1, cbs);
+    bindPipeline();
     ID3D11ShaderResourceView* srvs[] = {srv_.get()};
     ctx_->PSSetShaderResources(0, 1, srvs);
     ID3D11SamplerState* samplers[] = {smoothing ? linear_.get() : point_.get()};
     ctx_->PSSetSamplers(0, 1, samplers);
     ctx_->OMSetBlendState(nullptr, nullptr, 0xffffffff);
     ctx_->Draw(4, 0);
-    if (overlay && overlay->w > 0 && !drawOverlay(*overlay)) return false;
-    if (cap) capture(*cap);
+    return true;
+}
 
+bool Presenter::endFrame(std::vector<uint32_t>* cap) {
+    if (cap) capture(*cap);
     const HRESULT hr = swap_->Present(1, 0);
     return hr != DXGI_ERROR_DEVICE_REMOVED && hr != DXGI_ERROR_DEVICE_RESET;
 }

@@ -1,7 +1,7 @@
 // Full-screen-quad presenter for the game picture: placement from the constant buffer, optional scanlines.
 cbuffer Params : register(b0) {
     float4 rect; // NDC: left, top, right, bottom
-    float4 info; // x = source height in pixels, y = scanlines on (0/1), z = overlay draw (0/1)
+    float4 info; // x = source height in pixels, y = scanlines on (0/1), z = overlay draw (0/1), w = darken (0 none .. 1 black)
 };
 Texture2D tex : register(t0);
 SamplerState samp : register(s0);
@@ -23,5 +23,5 @@ float4 PSMain(VSOut i) : SV_Target {
         float s = 0.5 + 0.5 * cos(i.uv.y * info.x * 6.2831853);
         c *= 0.7 + 0.3 * s; // a dark band between source lines
     }
-    return float4(c, 1.0);
+    return float4(c * (1.0 - info.w), 1.0);
 }
