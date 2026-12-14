@@ -62,4 +62,4 @@ Building on a PC whose Windows user name has non-ASCII characters can fail to op
 
 ## Licences
 
-See `LICENSES.txt` (in the app, and `uwp/app/Assets/LICENSES.txt` here). daytona-arcade-recomp is BSD-3-Clause; Dear ImGui is MIT; the Roboto font is Apache-2.0.
+The Xbox front end in this repository is BSD 3-Clause (`LICENSE`). The bundled notices for everything it builds on (daytona-arcade-recomp, MAME-derived code, ymfm, SoftFloat, Dear ImGui, Roboto) are in `uwp/app/Assets/LICENSES.txt`, which also ships inside the app. The game itself is not part of this repository or the app: you supply your own legally owned `daytona.zip`.
