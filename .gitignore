@@ -1,0 +1,8 @@
+roms/
+build*/
+.superpowers/
+*.zip
+*.7z
+backup/
+external/daytona-recomp/build/
+external/daytona-recomp/roms/
