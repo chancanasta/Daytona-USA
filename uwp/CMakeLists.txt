@@ -78,13 +78,13 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
 endif()
 
 # ---- platform-neutral core (unit-tested on the desktop) ----
-add_library(uwpcore STATIC core/Settings.cpp core/InputMapper.cpp core/Pacing.cpp core/AudioQueue.cpp core/RomStore.cpp core/CabinetSetup.cpp ${UP}/src/app/pacing.cpp)
+add_library(uwpcore STATIC core/Settings.cpp core/InputMapper.cpp core/Pacing.cpp core/AudioQueue.cpp core/RomStore.cpp core/CabinetSetup.cpp core/PerfMeter.cpp core/Overlay.cpp ${UP}/src/app/pacing.cpp)
 target_include_directories(uwpcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${UP}/platform/vita) # platform/vita/audio_rate.h only (SDL-free header)
 target_link_libraries(uwpcore PUBLIC daytona_runtime)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     enable_testing()
-    add_executable(uwp_tests tests/test_main.cpp tests/SettingsTests.cpp tests/InputMapperTests.cpp tests/PacingTests.cpp tests/AudioQueueTests.cpp tests/RomStoreTests.cpp tests/CabinetSetupTests.cpp)
+    add_executable(uwp_tests tests/test_main.cpp tests/SettingsTests.cpp tests/InputMapperTests.cpp tests/PacingTests.cpp tests/AudioQueueTests.cpp tests/RomStoreTests.cpp tests/CabinetSetupTests.cpp tests/PerfTests.cpp)
     target_include_directories(uwp_tests PRIVATE third_party)
     target_link_libraries(uwp_tests PRIVATE uwpcore daytona_gen)
     add_test(NAME uwp_tests COMMAND uwp_tests)

@@ -1,7 +1,7 @@
 // Full-screen-quad presenter for the game picture: placement from the constant buffer, optional scanlines.
 cbuffer Params : register(b0) {
     float4 rect; // NDC: left, top, right, bottom
-    float4 info; // x = source height in pixels, y = scanlines on (0/1)
+    float4 info; // x = source height in pixels, y = scanlines on (0/1), z = overlay draw (0/1)
 };
 Texture2D tex : register(t0);
 SamplerState samp : register(s0);
@@ -17,6 +17,7 @@ VSOut VSMain(uint id : SV_VertexID) {
 }
 
 float4 PSMain(VSOut i) : SV_Target {
+    if (info.z > 0.5) return tex.Sample(samp, i.uv); // the overlay: straight alpha, blended by the output merger
     float3 c = tex.Sample(samp, i.uv).rgb;
     if (info.y > 0.5) {
         float s = 0.5 + 0.5 * cos(i.uv.y * info.x * 6.2831853);

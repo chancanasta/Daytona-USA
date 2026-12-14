@@ -82,7 +82,8 @@ struct Diag::Impl {
     tools::Script script;
     uint64_t frames = 3000;
     std::vector<uint64_t> shots;
-    std::vector<std::pair<uint64_t, int>> aspects;
+    std::vector<std::pair<uint64_t, int>> aspects, overlays;
+    std::vector<uint64_t> windowShots;
     struct Shot { uint64_t frame; int width; uint64_t hash; size_t nonblack; };
     std::vector<Shot> taken;
     struct Asp { uint64_t frame; int width; };
@@ -104,6 +105,8 @@ bool Diag::load(const std::string& dir) {
         in >> k;
         if (k == "frames") in >> p->frames;
         else if (k == "shot") { uint64_t f; if (in >> f) p->shots.push_back(f); }
+        else if (k == "overlay") { uint64_t f; int on; if (in >> f >> on) p->overlays.push_back({f, on}); }
+        else if (k == "windowshot") { uint64_t f; if (in >> f) p->windowShots.push_back(f); }
         else if (k == "aspect") { uint64_t f; int a; if (in >> f >> a) p->aspects.push_back({f, a}); }
     }
     p_ = p;
@@ -116,6 +119,23 @@ rt::Inputs Diag::inputs(uint64_t frame) const { return p_->script.at(frame); }
 int Diag::aspectAt(uint64_t frame) const {
     for (auto& a : p_->aspects) if (a.first == frame) return a.second;
     return -1;
+}
+
+int Diag::overlayAt(uint64_t frame) const {
+    for (auto& o : p_->overlays) if (o.first == frame) return o.second;
+    return -1;
+}
+
+bool Diag::windowShotAt(uint64_t frame) const {
+    for (uint64_t f : p_->windowShots) if (f == frame) return true;
+    return false;
+}
+
+void Diag::saveWindowShot(uint64_t frame, const std::vector<uint32_t>& argb, int w, int h) {
+    if (argb.size() < size_t(w) * size_t(h)) return;
+    const std::string name = "selftest-window-" + std::to_string(frame) + ".png";
+    writePng(dir_ + name, argb.data(), w, h);
+    shots_.push_back(name);
 }
 
 bool Diag::onFrame(const Game& g, const AudioOut& out, const AudioQueue& q, double wall, uint64_t rel) {

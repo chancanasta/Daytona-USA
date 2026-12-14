@@ -73,6 +73,16 @@ bool Presenter::init(const winrt::Windows::UI::Core::CoreWindow& window, std::st
     D3D11_RASTERIZER_DESC rd{};
     rd.FillMode = D3D11_FILL_SOLID; rd.CullMode = D3D11_CULL_NONE; rd.DepthClipEnable = TRUE;
     dev_->CreateRasterizerState(&rd, raster_.put());
+    D3D11_BLEND_DESC bld{};
+    bld.RenderTarget[0].BlendEnable = TRUE;
+    bld.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+    bld.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    bld.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    bld.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    bld.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+    bld.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    bld.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    dev_->CreateBlendState(&bld, blend_.put());
     return true;
 }
 
@@ -110,13 +120,67 @@ bool Presenter::makeTexture(int w, int h) {
 bool Presenter::clear(float r, float g, float b) {
     if (!resizeIfNeeded()) return false;
     const float c[4] = {r, g, b, 1.f};
-    ctx_->OMSetRenderTargets(1, rtv_.put(), nullptr);
+    ID3D11RenderTargetView* rtvs[] = {rtv_.get()};
+    ctx_->OMSetRenderTargets(1, rtvs, nullptr);
     ctx_->ClearRenderTargetView(rtv_.get(), c);
     const HRESULT hr = swap_->Present(1, 0);
     return hr != DXGI_ERROR_DEVICE_REMOVED && hr != DXGI_ERROR_DEVICE_RESET;
 }
 
-bool Presenter::draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rect, bool smoothing, bool crt) {
+bool Presenter::drawOverlay(const OverlayImage& o) {
+    if (!ovTex_ || o.w != ovW_ || o.h != ovH_) {
+        ovSrv_ = nullptr; ovTex_ = nullptr;
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = UINT(o.w); td.Height = UINT(o.h); td.MipLevels = 1; td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_B8G8R8A8_UNORM; td.SampleDesc.Count = 1;
+        td.Usage = D3D11_USAGE_DYNAMIC; td.BindFlags = D3D11_BIND_SHADER_RESOURCE; td.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        if (FAILED(dev_->CreateTexture2D(&td, nullptr, ovTex_.put())) || FAILED(dev_->CreateShaderResourceView(ovTex_.get(), nullptr, ovSrv_.put()))) return false;
+        ovW_ = o.w; ovH_ = o.h;
+    }
+    D3D11_MAPPED_SUBRESOURCE m{};
+    if (FAILED(ctx_->Map(ovTex_.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return false;
+    for (int y = 0; y < o.h; ++y) std::memcpy(static_cast<uint8_t*>(m.pData) + size_t(y) * m.RowPitch, o.px.data() + size_t(y) * size_t(o.w), size_t(o.w) * 4);
+    ctx_->Unmap(ovTex_.get(), 0);
+
+    const float x0 = 16.f, y0 = 16.f; // pixels from the top left
+    Params p{};
+    p.rect[0] = 2.f * x0 / float(w_) - 1.f;
+    p.rect[1] = 1.f - 2.f * y0 / float(h_);
+    p.rect[2] = 2.f * (x0 + float(o.w)) / float(w_) - 1.f;
+    p.rect[3] = 1.f - 2.f * (y0 + float(o.h)) / float(h_);
+    p.info[0] = float(o.h);
+    p.info[2] = 1.f;
+    if (FAILED(ctx_->Map(cb_.get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return false;
+    std::memcpy(m.pData, &p, sizeof p);
+    ctx_->Unmap(cb_.get(), 0);
+    ID3D11ShaderResourceView* srvs[] = {ovSrv_.get()};
+    ctx_->PSSetShaderResources(0, 1, srvs);
+    ID3D11SamplerState* samplers[] = {point_.get()};
+    ctx_->PSSetSamplers(0, 1, samplers);
+    ctx_->OMSetBlendState(blend_.get(), nullptr, 0xffffffff);
+    ctx_->Draw(4, 0);
+    ctx_->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+    return true;
+}
+
+void Presenter::capture(std::vector<uint32_t>& out) {
+    winrt::com_ptr<ID3D11Texture2D> back;
+    if (FAILED(swap_->GetBuffer(0, winrt::guid_of<ID3D11Texture2D>(), back.put_void()))) return;
+    D3D11_TEXTURE2D_DESC td{};
+    back->GetDesc(&td);
+    td.Usage = D3D11_USAGE_STAGING; td.BindFlags = 0; td.CPUAccessFlags = D3D11_CPU_ACCESS_READ; td.MiscFlags = 0;
+    winrt::com_ptr<ID3D11Texture2D> stage;
+    if (FAILED(dev_->CreateTexture2D(&td, nullptr, stage.put()))) return;
+    ctx_->CopyResource(stage.get(), back.get());
+    D3D11_MAPPED_SUBRESOURCE m{};
+    if (FAILED(ctx_->Map(stage.get(), 0, D3D11_MAP_READ, 0, &m))) return;
+    out.resize(size_t(td.Width) * td.Height);
+    for (UINT y = 0; y < td.Height; ++y) std::memcpy(out.data() + size_t(y) * td.Width, static_cast<const uint8_t*>(m.pData) + size_t(y) * m.RowPitch, size_t(td.Width) * 4);
+    ctx_->Unmap(stage.get(), 0);
+}
+
+bool Presenter::draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rect, bool smoothing, bool crt,
+                     const OverlayImage* overlay, std::vector<uint32_t>* cap) {
     if (!resizeIfNeeded() || !makeTexture(srcW, srcH)) return false;
 
     D3D11_MAPPED_SUBRESOURCE m{};
@@ -137,7 +201,8 @@ bool Presenter::draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rec
     ctx_->Unmap(cb_.get(), 0);
 
     const float black[4] = {0, 0, 0, 1};
-    ctx_->OMSetRenderTargets(1, rtv_.put(), nullptr);
+    ID3D11RenderTargetView* rtvs[] = {rtv_.get()};
+    ctx_->OMSetRenderTargets(1, rtvs, nullptr);
     ctx_->ClearRenderTargetView(rtv_.get(), black);
     const D3D11_VIEWPORT vp{0, 0, float(w_), float(h_), 0, 1};
     ctx_->RSSetViewports(1, &vp);
@@ -155,6 +220,8 @@ bool Presenter::draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rec
     ctx_->PSSetSamplers(0, 1, samplers);
     ctx_->OMSetBlendState(nullptr, nullptr, 0xffffffff);
     ctx_->Draw(4, 0);
+    if (overlay && overlay->w > 0 && !drawOverlay(*overlay)) return false;
+    if (cap) capture(*cap);
 
     const HRESULT hr = swap_->Present(1, 0);
     return hr != DXGI_ERROR_DEVICE_REMOVED && hr != DXGI_ERROR_DEVICE_RESET;

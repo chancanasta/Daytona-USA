@@ -28,6 +28,11 @@ public:
     rt::Inputs inputs(uint64_t frame) const;
     // The aspect to switch to at this frame, or -1.
     int aspectAt(uint64_t frame) const;
+    // "overlay <frame> <0|1>": the speed overlay on/off at that frame. Returns -1 when nothing is scheduled.
+    int overlayAt(uint64_t frame) const;
+    // "windowshot <frame>": a picture of the whole window (the back buffer) at that frame.
+    bool windowShotAt(uint64_t frame) const;
+    void saveWindowShot(uint64_t frame, const std::vector<uint32_t>& argb, int w, int h);
     // Called after every game frame. Returns true when the run is complete (the result file has been written).
     // rel: frames since the script's frame 0 (the game's own count minus the setup run before it).
     bool onFrame(const Game&, const AudioOut&, const AudioQueue&, double wallSeconds, uint64_t rel);

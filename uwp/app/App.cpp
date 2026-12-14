@@ -6,7 +6,9 @@
 #include "app/Presenter.h"
 #include "core/AudioQueue.h"
 #include "core/InputMapper.h"
+#include "core/Overlay.h"
 #include "core/Pacing.h"
+#include "core/PerfMeter.h"
 #include "core/Settings.h"
 
 #include <winrt/Windows.ApplicationModel.Activation.h>
@@ -18,6 +20,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <memory>
@@ -58,6 +61,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         window.Closed([this](auto&&, auto&&) { quit_ = true; });
         window.KeyDown([this](auto&&, KeyEventArgs const& e) {
             if (e.VirtualKey() == Windows::System::VirtualKey::F1) cycleAspect_ = true; // temporary debug key (Task 6)
+            if (e.VirtualKey() == Windows::System::VirtualKey::F3) overlayOn_ = !overlayOn_;
         });
     }
     void Load(hstring const&) {}
@@ -133,7 +137,13 @@ private:
             resumeCheckAt_ = 0;
         }
 
+        // View + Menu held for 3 s (on any pad) shows or hides the speed overlay
+        bool chord = false;
+        for (const auto& p : pads) chord |= (p.buttons & dusa::padBit(dusa::Pad::Start)) && (p.buttons & dusa::padBit(dusa::Pad::View));
+        if (overlayHold_.update(chord, now)) overlayOn_ = !overlayOn_;
+
         const int due = clock_->framesDue(nsNow());
+        const double frameT0 = nowSeconds();
         for (int i = 0; i < due; ++i) {
             if (diag_.active()) {
                 const int a = diag_.aspectAt(game_.frames() - base_);
@@ -143,15 +153,37 @@ private:
                 game_.runFrame(m.in);
             }
             game_.takeAudio(*queue_, settings_);
+            if (diag_.active()) {
+                const int ov = diag_.overlayAt(game_.frames() - base_);
+                if (ov >= 0) overlayOn_ = ov != 0;
+            }
             if (diag_.active() && diag_.onFrame(game_, audio_, *queue_, nowSeconds(), game_.frames() - base_)) return false;
         }
 
+        perf_.tick(now, due, due ? (nowSeconds() - frameT0) * 1000.0 / due : 0.0);
+
+        const dusa::OverlayImage* ov = nullptr;
+        if (overlayOn_) {
+            if (now - overlayBuilt_ > 0.25 || overlayImg_.w == 0) { // text refreshed four times a second
+                dusa::PerfStats s = perf_.stats(now);
+                s.queuedMs = queue_->queuedMs();
+                s.ratio = queue_->ratio();
+                s.underruns = queue_->underruns();
+                overlayImg_ = dusa::renderOverlay(dusa::overlayLines(s), std::max(2, presenter_.height() / 270));
+                overlayBuilt_ = now;
+            }
+            ov = &overlayImg_;
+        }
+        const bool wantShot = diag_.active() && diag_.windowShotAt(game_.frames() - base_);
+        std::vector<uint32_t> shot;
+
         const int w = game_.width(), h = 384;
         const dusa::Rect r = dusa::scaleRect(w, h, presenter_.width(), presenter_.height(), settings_.scale, dusa::aspectRatio(settings_.aspect));
-        if (!presenter_.draw(game_.screen().data(), w, h, r, settings_.smoothing, settings_.crt)) {
+        if (!presenter_.draw(game_.screen().data(), w, h, r, settings_.smoothing, settings_.crt, ov, wantShot ? &shot : nullptr)) {
             log("device lost");
             return false;
         }
+        if (wantShot) diag_.saveWindowShot(game_.frames() - base_, shot, presenter_.width(), presenter_.height());
         return true;
     }
 
@@ -181,6 +213,11 @@ private:
     std::unique_ptr<dusa::InputMapper> mapper_;
     std::unique_ptr<dusa::Gamepads> pads_;
     std::unique_ptr<dusa::FrameClock> clock_;
+    dusa::PerfMeter perf_;
+    dusa::HoldToggle overlayHold_{3.0};
+    dusa::OverlayImage overlayImg_;
+    double overlayBuilt_ = 0;
+    bool overlayOn_ = false;
     double resumeCheckAt_ = 0;
     uint64_t resumeCheckFrames_ = 0;
     uint64_t base_ = 0; // game frames run before play starts (the first-run setup)

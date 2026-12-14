@@ -1,6 +1,7 @@
 // Direct3D 11 presentation of the game picture to a CoreWindow swap chain.
 #pragma once
 
+#include "core/Overlay.h"
 #include "core/Pacing.h" // Rect
 
 #include <d3d11.h>
@@ -10,6 +11,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace dusa {
 
@@ -20,12 +22,17 @@ public:
     int height() const { return h_; }
     // Uploads `pixels` (srcW x srcH, 0xAARRGGBB), draws them into `rect` (back-buffer pixels) and presents with vsync.
     // Returns false if the device was lost.
-    bool draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rect, bool smoothing, bool crt);
+    // overlay (optional): drawn over the picture at the top left, 1:1 in window pixels. capture (optional): receives the
+    // finished back buffer (w x h, 0xAARRGGBB) just before it is presented, for the self-test.
+    bool draw(const uint32_t* pixels, int srcW, int srcH, const Rect& rect, bool smoothing, bool crt,
+              const OverlayImage* overlay = nullptr, std::vector<uint32_t>* capture = nullptr);
     bool clear(float r, float g, float b);   // a flat colour, presented
 
 private:
     bool resizeIfNeeded();
     bool makeTexture(int w, int h);
+    bool drawOverlay(const OverlayImage&);
+    void capture(std::vector<uint32_t>&);
     bool makeTarget();
     void backBufferPixels(int& w, int& h) const;
 
@@ -41,7 +48,10 @@ private:
     winrt::com_ptr<ID3D11RasterizerState> raster_;
     winrt::com_ptr<ID3D11Texture2D> tex_;
     winrt::com_ptr<ID3D11ShaderResourceView> srv_;
-    int w_ = 0, h_ = 0, texW_ = 0, texH_ = 0;
+    winrt::com_ptr<ID3D11Texture2D> ovTex_;
+    winrt::com_ptr<ID3D11ShaderResourceView> ovSrv_;
+    winrt::com_ptr<ID3D11BlendState> blend_;
+    int w_ = 0, h_ = 0, texW_ = 0, texH_ = 0, ovW_ = 0, ovH_ = 0;
 };
 
 } // namespace dusa
