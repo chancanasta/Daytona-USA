@@ -40,11 +40,13 @@ Follow [docs/xbox-deploy.md](docs/xbox-deploy.md): turn on Developer Mode, insta
 | Gear up / down | RB / LB |
 | Views 1 to 4 | A, B, X, Y |
 | Start | Menu |
-| Insert coin | Hold Menu + View for 1 second |
-| Pause menu | View |
+| Insert coin | Hold Menu + View together for 1 second (either order) |
+| Pause menu | Tap View (it opens when you let go) |
 | Show or hide the speed overlay | Hold Menu + View for 3 seconds |
 
 The pause menu has Resume, Settings, Reset game, **Open test menu** (the game's own service menu: set free play and difficulty there, it is saved) and Quit to title. Menus use the D-pad or left stick, **A** to select and **B** to go back; **LB / RB** change tabs in Settings.
+
+A racing wheel steers and works the pedals and gear shifter. Wheels have no Menu or View button, so keep a controller connected for Start, coin and pause (or rebind those to wheel buttons in Settings > Controls). The menus accept either.
 
 Settings, high scores, the game's own test-menu settings and the machine set-up are saved in the app's local storage and kept between runs.
 
@@ -55,6 +57,8 @@ Settings, high scores, the game's own test-menu settings and the machine set-up 
 - [#17](https://github.com/alphanu1/daytona-arcade-recomp/issues/17): wide aspect ratios can break the picture; the default is the original 4:3.
 
 Revision A of the ROM starts as a linked cabinet that waits for a second machine. The app sets it up as a single cabinet automatically on its first start (a short "Setting up" screen).
+
+Building on a PC whose Windows user name has non-ASCII characters can fail to open the ROM during PC test runs (paths are narrow strings upstream); the console is not affected.
 
 ## Licences
 

@@ -43,7 +43,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package-xbox.ps1     # signs it
 
 Then there is a pause of a few seconds on a "Setting up" screen the first time only, while the game sets itself up as a single cabinet; after that you reach the title screen.
 
-If you prefer, Device Portal > **File explorer** > `LocalAppData` > `DaytonaUSA.Personal_dm8dpzdmcqsqp` > `LocalState` > `roms` will also take `daytona.zip` directly (create `roms` if needed). `LocalStatepp-log.txt` records why an import or start failed.
+If you prefer, Device Portal > **File explorer** > `LocalAppData` > `DaytonaUSA.Personal_dm8dpzdmcqsqp` > `LocalState` > `roms` will also take `daytona.zip` directly (create `roms` if needed). `LocalState\app-log.txt` records why an import or start failed.
 
 ## 5. The speed test (Task 7 go/no-go)
 

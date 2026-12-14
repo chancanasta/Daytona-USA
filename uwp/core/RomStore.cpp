@@ -19,9 +19,10 @@ RomReport validateRom(const std::string& zipPath) {
     std::vector<rt::RomCheck> checks;
     try {
         checks = rt::check_rom_set(zipPath);
-    } catch (const std::exception& e) {
+    } catch (const std::exception&) {
+        // the library's wording names paths and developer scripts: the player gets fixed copy instead
         r.status = RomStatus::Incomplete;
-        r.problems.push_back(std::string("not a usable zip file: ") + e.what());
+        r.problems.push_back("daytona.zip: not a usable zip file");
         return r;
     }
     auto missing = [&](const char* file) {

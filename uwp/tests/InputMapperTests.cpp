@@ -145,17 +145,80 @@ TEST_CASE("input a second pad keeping the game going does not pause") {
     CHECK(m.map({a, b}, {}, 2.0).pause);         // still a pause: the player lost their controller
 }
 
-TEST_CASE("input View pauses on the press edge not the level") {
+TEST_CASE("input View pauses once when it is released") {
     InputMapper m(direct());
     PadState p = pad();
     CHECK_FALSE(one(m, p).pause);
     p.buttons = padBit(Pad::View);
+    CHECK_FALSE(one(m, p).pause);               // still held: the player may be about to press Menu for the coin chord
+    CHECK_FALSE(one(m, p).pause);
+    p.buttons = 0;
     CHECK(one(m, p).pause);
     CHECK_FALSE(one(m, p).pause);
-    CHECK_FALSE(one(m, p).pause);
-    p.buttons = 0; one(m, p);
-    p.buttons = padBit(Pad::View);
+    p.buttons = padBit(Pad::View); one(m, p);
+    p.buttons = 0;
     CHECK(one(m, p).pause);
+}
+
+TEST_CASE("input View then Menu in either order is the coin chord and never pauses") {
+    InputMapper m(direct());
+    PadState p = pad();
+    p.buttons = padBit(Pad::View);                                   // View first ...
+    CHECK_FALSE(one(m, p, 0.00).pause);
+    p.buttons = padBit(Pad::View) | padBit(Pad::Start);              // ... then Menu 50 ms later
+    CHECK_FALSE(one(m, p, 0.05).pause);
+    int low = 0;
+    for (int i = 0; i < 8; ++i) low += (one(m, p, 1.1 + i * 0.016).in.in0 & 0x01) == 0;
+    CHECK(low == 3);                                                 // the coin went in
+    p.buttons = padBit(Pad::Start);                                  // View released first
+    CHECK_FALSE(one(m, p, 1.5).pause);
+    p.buttons = 0;
+    CHECK_FALSE(one(m, p, 1.6).pause);
+}
+
+TEST_CASE("input after rebaseline a controller swapped during the pause menu does not pause again") {
+    InputMapper m(direct());
+    PadState a = pad(1);
+    a.buttons = padBit(Pad::View); one(m, a, 0);
+    a.buttons = 0;
+    CHECK(one(m, a, 0.1).pause);                 // View opens the pause menu; the mapper last saw pad 1
+    m.rebaseline();                              // ... the player swaps to pad 2 in the menu and resumes
+    PadState b = pad(2);
+    CHECK_FALSE(m.map({b}, {}, 2).pause);        // pad 1 is gone, but that is not news any more
+    CHECK_FALSE(m.map({b}, {}, 3).pause);
+    b.connected = false;
+    CHECK(m.map({b}, {}, 4).pause);              // a later loss is still noticed
+}
+
+TEST_CASE("input buttons held when the game resumes are ignored until released") {
+    InputMapper m(direct());
+    PadState p = pad(); p.buttons = padBit(Pad::A);   // A picked RESUME and is still down
+    m.rebaseline();
+    CHECK((one(m, p, 0).in.in0 & 0x20) != 0);         // View 1 is NOT pressed
+    CHECK((one(m, p, 0.1).in.in0 & 0x20) != 0);
+    p.buttons = 0; one(m, p, 0.2);
+    p.buttons = padBit(Pad::A);
+    CHECK((one(m, p, 0.3).in.in0 & 0x20) == 0);       // a fresh press works
+}
+
+TEST_CASE("input analog controls keep working while held buttons are ignored") {
+    InputMapper m(direct());
+    PadState p = pad(); p.buttons = padBit(Pad::B); p.rt = 1;
+    m.rebaseline();
+    CHECK(one(m, p, 0).in.accel == 0xe0);
+}
+
+TEST_CASE("input with a wheel connected the pad still starts, coins and pauses") {
+    InputMapper m(direct());
+    PadState p = pad(1, 1.0);
+    WheelState w = wheel(100, 2.0);
+    p.buttons = padBit(Pad::Start);
+    CHECK((m.map({p}, {w}, 0).in.in0 & 0x10) == 0);   // Start from the pad
+    p.buttons = padBit(Pad::View); m.map({p}, {w}, 0.1);
+    p.buttons = 0;
+    CHECK(m.map({p}, {w}, 0.2).pause);                // Pause from the pad
+    PadState q = pad(1, 1.0); q.buttons = padBit(Pad::A);
+    CHECK((m.map({q}, {w}, 0.3).in.in0 & 0x20) != 0); // but pad A is not a View button while a wheel is the driving device
 }
 
 TEST_CASE("input Start plus View held for one second inserts a coin") {

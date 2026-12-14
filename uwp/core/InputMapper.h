@@ -42,6 +42,9 @@ public:
     void setSettings(const Settings&);
     // From the game's memory (upstream main.cpp): car speed 0..~1.2 and the wheel's centring spring.
     void setGameState(float speed, float spring) { speed_ = speed; spring_ = spring; }
+    // The player is back in the race (after a pause, a new game or a controller change): forget the old active device and
+    // ignore digital buttons that are still held from the menu until they are released.
+    void rebaseline();
     MapResult map(const std::vector<PadState>&, const std::vector<WheelState>&, double nowSeconds);
 
 private:
@@ -57,7 +60,8 @@ private:
     bool seenAnalog_ = false;
     // edges and chords
     int gear_ = 1;
-    bool heldUp_ = false, heldDown_ = false, heldPause_ = false;
+    bool heldUp_ = false, heldDown_ = false, heldPause_ = false, chordSeen_ = false;
+    bool consumeHeld_ = false;   // after rebaseline(): digital buttons count as released until the device shows none held
     bool haveActive_ = false;
     uint64_t activeId_ = 0;
     double chordStart_ = -1;

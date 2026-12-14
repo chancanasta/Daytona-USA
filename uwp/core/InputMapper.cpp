@@ -81,13 +81,23 @@ float InputMapper::steerFrame(float target, float push, bool padStick) {
     return std::clamp(steer_, -1.f, 1.f);
 }
 
+void InputMapper::rebaseline() {
+    haveActive_ = false;
+    activeId_ = 0;
+    consumeHeld_ = true;
+    heldUp_ = heldDown_ = heldPause_ = chordSeen_ = false;
+    chordStart_ = -1;
+    chordFired_ = false;
+    coinFrames_ = 0;
+}
+
 MapResult InputMapper::map(const std::vector<PadState>& pads, const std::vector<WheelState>& wheels, double now) {
     MapResult r;
     // The active device: a wheel if one is connected (the newest), otherwise the most recently used pad.
     const WheelState* w = nullptr;
     for (const auto& c : wheels) if (c.connected && (!w || c.lastActive > w->lastActive)) w = &c;
-    const PadState* p = nullptr;
-    if (!w) for (const auto& c : pads) if (c.connected && (!p || c.lastActive > p->lastActive)) p = &c;
+    const PadState* p = nullptr;   // the pad in use; with a wheel it still supplies Start, Coin and Pause (wheels have no Menu/View)
+    for (const auto& c : pads) if (c.connected && (!p || c.lastActive > p->lastActive)) p = &c;
 
     if (haveActive_) { // the device the player was using is gone: pause once
         bool found = false;
@@ -98,13 +108,26 @@ MapResult InputMapper::map(const std::vector<PadState>& pads, const std::vector<
     haveActive_ = w || p;
     activeId_ = w ? w->id : p ? p->id : 0;
 
+    // Buttons still held from the menu that resumed the game are not game input until they have been let go.
+    if (consumeHeld_) {
+        const uint32_t held = (w ? w->buttons : 0u) | (p ? p->buttons : 0u);
+        if (held == 0) consumeHeld_ = false;
+    }
+
     auto val = [&](Pad b) -> float {
         if (b == Pad::None) return 0.f;
-        if (w) return isDigital(b) && (w->buttons & padBit(b)) ? 1.f : 0.f;
-        if (p) return padValue(*p, b);
+        if (w) return isDigital(b) && !consumeHeld_ && (w->buttons & padBit(b)) ? 1.f : 0.f;
+        if (p) return (consumeHeld_ && isDigital(b)) ? 0.f : padValue(*p, b);
         return 0.f;
     };
-    auto act = [&](Act a) { return val(s_.bind[size_t(a)]); };
+    auto act = [&](Act a) {
+        float v = val(s_.bind[size_t(a)]);
+        if (w && p && v == 0.f && (a == Act::Start || a == Act::Coin || a == Act::Pause)) {
+            const Pad b = s_.bind[size_t(a)];
+            if (b != Pad::None && isDigital(b) && !consumeHeld_ && (p->buttons & padBit(b))) v = 1.f;
+        }
+        return v;
+    };
 
     // Steering and pedals.
     float accel = 0.f, brake = 0.f, steer = 0.f;
@@ -137,9 +160,13 @@ MapResult InputMapper::map(const std::vector<PadState>& pads, const std::vector<
     r.in.in1 = uint8_t((r.in.in1 & ~0x70) | (gearValue[gear_] << 4));
     r.gear = gear_;
 
-    // Pause (View) on its press edge, unless Start is held (that is the coin chord). Coin: Start+View held 1 s.
+    // Coin: Start+View held 1 s.
     const bool startHeld = act(Act::Start) > 0.5f, pauseHeld = act(Act::Pause) > 0.5f;
-    if (pauseHeld && !heldPause_ && !startHeld) r.pause = true;
+    // Pause fires when View is let go, and only if Start was never down during that hold: View then Menu, or Menu then View,
+    // are both the coin chord and must not open the menu.
+    if (pauseHeld && !heldPause_) chordSeen_ = false;
+    if (pauseHeld && startHeld) chordSeen_ = true;
+    if (!pauseHeld && heldPause_ && !chordSeen_) r.pause = true;
     heldPause_ = pauseHeld;
     if (startHeld && pauseHeld) {
         if (chordStart_ < 0) chordStart_ = now;

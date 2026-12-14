@@ -84,6 +84,14 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         window.Closed([this](auto&&, auto&&) { quit_ = true; });
         window.KeyDown([this](auto&&, KeyEventArgs const& e) { onKey(e.VirtualKey(), true); });
         window.KeyUp([this](auto&&, KeyEventArgs const& e) { onKey(e.VirtualKey(), false); });
+        // The Guide button, a notification or another app taking over only deactivate the window (the app is not suspended):
+        // pause, so a race never runs unattended.
+        window.Activated([this](auto&&, WindowActivatedEventArgs const& e) {
+            if (e.WindowActivationState() == CoreWindowActivationState::Deactivated) enterPause();
+        });
+        window.VisibilityChanged([this](auto&&, VisibilityChangedEventArgs const& e) { if (!e.Visible()) enterPause(); });
+        // B must never close the app: the screens handle it themselves.
+        Windows::UI::Core::SystemNavigationManager::GetForCurrentView().BackRequested([](auto&&, BackRequestedEventArgs const& e) { e.Handled(true); });
     }
     void Load(hstring const&) {}
     void Uninitialize() {}
@@ -180,6 +188,7 @@ private:
     }
 
     void beginPlaying() {
+        mapper_->rebaseline();
         base_ = game_.frames();
         clock_->resume(nsNow());
         setScreen(Screen::Playing);
@@ -194,6 +203,7 @@ private:
     }
 
     void leavePause() {
+        mapper_->rebaseline();
         queue_->reset();
         audio_.resume();
         clock_->resume(nsNow());
@@ -244,10 +254,17 @@ private:
         std::vector<dusa::WheelState> wheels;
         pads_->poll(now, pads, wheels);
         if (diag_.hasPadScript()) pads.push_back(diag_.scriptedPad(tick_, now));
+        // A racing wheel's buttons use the same layout: the menus and the overlay chord read them as another pad.
+        std::vector<dusa::PadState> uiPads = pads;
+        for (const auto& w : wheels) {
+            dusa::PadState p;
+            p.id = w.id; p.connected = w.connected; p.buttons = w.buttons; p.lastActive = w.lastActive;
+            uiPads.push_back(p);
+        }
 
         // View + Menu held for 3 s (on any pad) shows or hides the speed overlay
         bool chord = false;
-        for (const auto& p : pads) chord |= (p.buttons & dusa::padBit(dusa::Pad::Start)) && (p.buttons & dusa::padBit(dusa::Pad::View));
+        for (const auto& p : uiPads) chord |= (p.buttons & dusa::padBit(dusa::Pad::Start)) && (p.buttons & dusa::padBit(dusa::Pad::View));
         if (overlayHold_.update(chord, now)) overlayOn_ = !overlayOn_;
 
         if (resumeCheckAt_ > 0 && now >= resumeCheckAt_) resumeCheckAt_ = 0;
@@ -262,7 +279,7 @@ private:
         } else {
             gameVisible = screen_ == Screen::Paused || (screen_ == Screen::Settings && settingsFrom_ == Screen::Paused);
             dim = gameVisible ? 0.55f : 0.f;
-            uiTick(now, dt, pads);
+            uiTick(now, dt, uiPads);
             if (quit_) return false;
         }
         if (screen_ == Screen::Playing && !gameVisible) gameVisible = true;   // switched to Playing this tick
@@ -395,6 +412,7 @@ private:
     }
 
     void beginPlayingAfterReset() {
+        mapper_->rebaseline();
         audio_.resume();
         clock_->resume(nsNow());
         base_ = game_.frames();

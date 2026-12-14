@@ -78,6 +78,13 @@ TEST_CASE("rom validate a file that is not a zip") {
     RomReport r = validateRom(t.str("text.zip"));
     CHECK(r.status == RomStatus::Incomplete);
     CHECK(!r.problems.empty());
+    // the player sees these lines: no file system paths and no developer instructions
+    for (const auto& line : r.problems) {
+        CHECK(line.find('\\') == std::string::npos);
+        CHECK(line.find('/') == std::string::npos);
+        CHECK(line.find(t.str("text.zip")) == std::string::npos);
+        CHECK(line.find("scripts") == std::string::npos);
+    }
 }
 
 TEST_CASE("rom install copies atomically and leaves no tmp") {

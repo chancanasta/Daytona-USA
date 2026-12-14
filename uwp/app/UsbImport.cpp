@@ -49,6 +49,10 @@ static fire_and_forget runImport(std::shared_ptr<ImportJob> job, std::wstring lo
         result.outcome = anyDrive ? ImportOutcome::Invalid : ImportOutcome::NoUsb;
         result.report.status = RomStatus::CopyFailed;
     }
+    if (result.outcome != ImportOutcome::Ok) { // a drive pulled mid-copy leaves a partial file behind: never keep it
+        std::error_code ec;
+        std::filesystem::remove(std::filesystem::path(localDir) / L"import" / L"daytona.zip", ec);
+    }
     job->done = true;
 }
 
