@@ -2,7 +2,7 @@
 
 A self-contained Xbox app (UWP, Developer Mode) that runs the 1994 arcade game **Daytona USA** natively. It has its own title screen, pause menu, settings and controller mapping. There is no emulator to install.
 
-**Personal use only.** The app does not contain the game. You bring your own legally owned `daytona.zip`, and nothing here is to be shared or distributed (the game and its artwork belong to their owners).
+The app does not contain the game. You bring your own legally owned `daytona.zip`
 
 ## What it is
 
