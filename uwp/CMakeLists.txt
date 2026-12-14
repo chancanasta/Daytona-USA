@@ -120,7 +120,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
 
     set(ASSETS
         app/Assets/StoreLogo.png app/Assets/Square44x44Logo.png app/Assets/Square150x150Logo.png
-        app/Assets/Wide310x150Logo.png app/Assets/SplashScreen.png)
+        app/Assets/Wide310x150Logo.png app/Assets/SplashScreen.png app/Assets/LICENSES.txt)
     set(FONT ${UP}/extern/imgui/misc/fonts/Roboto-Medium.ttf)
     add_executable(DaytonaUSA WIN32
         app/App.cpp app/Game.cpp app/Presenter.cpp app/AudioOut.cpp app/Gamepads.cpp app/Diag.cpp app/UsbImport.cpp app/Ui.cpp app/Screens.cpp

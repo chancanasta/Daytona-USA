@@ -36,15 +36,14 @@ powershell -ExecutionPolicy Bypass -File scripts\package-xbox.ps1     # signs it
 
 ## 4. Put your ROM on the console
 
-(Until the app can import from a USB stick, this is how the ROM gets there.)
+1. Copy your own `daytona.zip` to the **top folder** of a USB drive (do not unzip it).
+2. Plug the drive into the console and start **Daytona USA** from Dev Home.
+3. On first start the app looks for `daytona.zip` on the drive, checks every file in it, and copies it into its own storage. If something is wrong it says so on screen: no USB drive, no `daytona.zip` in the top folder, or which files are missing or wrong. Fix the drive and press **A** to try again.
+4. After the import you can unplug the drive. The app does not need it again.
 
-1. Device Portal > **File explorer** > `LocalAppData` > `DaytonaUSA.Personal_dm8dpzdmcqsqp` (the part after the underscore is fixed by the app's identity) > `LocalState`.
-2. Create a folder `roms`.
-3. Upload your `daytona.zip` into it, so the path is `LocalState\roms\daytona.zip`. Do not unzip it.
+Then there is a pause of a few seconds on a "Setting up" screen the first time only, while the game sets itself up as a single cabinet; after that you reach the title screen.
 
-Start the app from Dev Home. On the very first start there is a pause of a few seconds on a black screen while the game sets itself up as a single cabinet; after that it goes to the attract mode.
-
-If the screen stays dark red, the ROM is missing or the wrong place. `LocalState\app-log.txt` says why.
+If you prefer, Device Portal > **File explorer** > `LocalAppData` > `DaytonaUSA.Personal_dm8dpzdmcqsqp` > `LocalState` > `roms` will also take `daytona.zip` directly (create `roms` if needed). `LocalStatepp-log.txt` records why an import or start failed.
 
 ## 5. The speed test (Task 7 go/no-go)
 
@@ -64,8 +63,8 @@ AUDIO 71MS R1.003 UND 0   audio queued, playback ratio, underruns since the app 
 1. Start the app and let the attract mode run for a minute with the overlay on. Write down the four lines.
 2. Insert a coin and start (controls below), pick any course and play **two full races**, glancing at the overlay during each. Note the worst `MS MAX`, the lowest `FPS`, and `UND` at the end of each race.
 
-   Controls for now: left stick steers, **RT** accelerator, **LT** brake, **RB / LB** gear up / down, **A B X Y** the four views, **Menu** is Start. **Coin: hold Menu + View for 1 second.** (The overlay chord is the same two buttons held for 3 seconds, so showing the overlay inserts a coin on the way. That is harmless; the real settings screen will move one of them.) View on its own does nothing yet (the pause screen and settings come later).
-3. Do this at the original 4:3 aspect, then repeat the whole test at 16:9: create a text file `settings.ini` containing the single line `aspect=16:9`, upload it into `LocalState` next to `roms`, and restart the app. (Remove the file or use `aspect=original` to go back.)
+   Controls: left stick steers, **RT** accelerator, **LT** brake, **RB / LB** gear up / down, **A B X Y** the four views, **Menu** is Start. **Coin: hold Menu + View for 1 second.** (The overlay chord is the same two buttons held for 3 seconds, so showing the overlay inserts a coin on the way. That is harmless.) **View** on its own opens the pause menu.
+3. Do this at the original 4:3 aspect, then repeat the whole test at 16:9 (Pause > Settings > Display > Aspect).
 
 **Pass:** FPS stays at 57.5 (a dip to 56 for a moment is fine), `MS MAX` stays well under 17.4, `UND` stays 0 during races, the app does not crash. Both aspects.
 
