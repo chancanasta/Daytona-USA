@@ -76,3 +76,15 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     add_executable(uwp_smoke tests/SmokeRun.cpp)
     target_link_libraries(uwp_smoke PRIVATE daytona_gen daytona_runtime)
 endif()
+
+# ---- platform-neutral core (unit-tested on the desktop) ----
+add_library(uwpcore STATIC core/Settings.cpp)
+target_include_directories(uwpcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+    enable_testing()
+    add_executable(uwp_tests tests/test_main.cpp tests/SettingsTests.cpp)
+    target_include_directories(uwp_tests PRIVATE third_party)
+    target_link_libraries(uwp_tests PRIVATE uwpcore)
+    add_test(NAME uwp_tests COMMAND uwp_tests)
+endif()
