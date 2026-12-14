@@ -78,14 +78,43 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
 endif()
 
 # ---- platform-neutral core (unit-tested on the desktop) ----
-add_library(uwpcore STATIC core/Settings.cpp core/InputMapper.cpp core/Pacing.cpp core/AudioQueue.cpp core/RomStore.cpp ${UP}/src/app/pacing.cpp)
+add_library(uwpcore STATIC core/Settings.cpp core/InputMapper.cpp core/Pacing.cpp core/AudioQueue.cpp core/RomStore.cpp core/CabinetSetup.cpp ${UP}/src/app/pacing.cpp)
 target_include_directories(uwpcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${UP}/platform/vita) # platform/vita/audio_rate.h only (SDL-free header)
 target_link_libraries(uwpcore PUBLIC daytona_runtime)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
     enable_testing()
-    add_executable(uwp_tests tests/test_main.cpp tests/SettingsTests.cpp tests/InputMapperTests.cpp tests/PacingTests.cpp tests/AudioQueueTests.cpp tests/RomStoreTests.cpp)
+    add_executable(uwp_tests tests/test_main.cpp tests/SettingsTests.cpp tests/InputMapperTests.cpp tests/PacingTests.cpp tests/AudioQueueTests.cpp tests/RomStoreTests.cpp tests/CabinetSetupTests.cpp)
     target_include_directories(uwp_tests PRIVATE third_party)
-    target_link_libraries(uwp_tests PRIVATE uwpcore)
+    target_link_libraries(uwp_tests PRIVATE uwpcore daytona_gen)
     add_test(NAME uwp_tests COMMAND uwp_tests)
+endif()
+
+# ---- the UWP app (WindowsStore config only) ----
+if(CMAKE_SYSTEM_NAME STREQUAL "WindowsStore")
+    # Shaders are compiled at build time into headers: D3DCompile is not something to rely on at run time on the console.
+    find_program(FXC fxc REQUIRED PATHS
+        "$ENV{WindowsSdkDir}/bin/10.0.22621.0/x64"
+        "C:/Program Files (x86)/Windows Kits/10/bin/10.0.22621.0/x64")
+    set(SHADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/shaders)
+    file(MAKE_DIRECTORY ${SHADER_DIR})
+    add_custom_command(OUTPUT ${SHADER_DIR}/Present_vs.h ${SHADER_DIR}/Present_ps.h
+        COMMAND ${FXC} /nologo /T vs_4_0 /E VSMain /O3 /Fh ${SHADER_DIR}/Present_vs.h /Vn g_PresentVS ${CMAKE_CURRENT_SOURCE_DIR}/app/Present.hlsl
+        COMMAND ${FXC} /nologo /T ps_4_0 /E PSMain /O3 /Fh ${SHADER_DIR}/Present_ps.h /Vn g_PresentPS ${CMAKE_CURRENT_SOURCE_DIR}/app/Present.hlsl
+        DEPENDS app/Present.hlsl
+        COMMENT "Compiling Present.hlsl")
+
+    set(ASSETS
+        app/Assets/StoreLogo.png app/Assets/Square44x44Logo.png app/Assets/Square150x150Logo.png
+        app/Assets/Wide310x150Logo.png app/Assets/SplashScreen.png)
+    add_executable(DaytonaUSA WIN32
+        app/App.cpp app/Game.cpp app/Presenter.cpp app/AudioOut.cpp app/Gamepads.cpp app/Diag.cpp
+        ${SHADER_DIR}/Present_vs.h ${SHADER_DIR}/Present_ps.h
+        app/Package.appxmanifest ${ASSETS})
+    target_include_directories(DaytonaUSA PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${SHADER_DIR} ${UP})
+    target_link_libraries(DaytonaUSA PRIVATE uwpcore daytona_gen daytona_runtime d3d11 dxgi xaudio2 WindowsApp)
+    target_compile_definitions(DaytonaUSA PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    set_target_properties(DaytonaUSA PROPERTIES VS_WINDOWS_TARGET_PLATFORM_MIN_VERSION 10.0.17763.0)
+    set_source_files_properties(${ASSETS} PROPERTIES VS_DEPLOYMENT_CONTENT 1 VS_DEPLOYMENT_LOCATION "Assets")
+    set_source_files_properties(app/Package.appxmanifest PROPERTIES VS_DEPLOYMENT_CONTENT 1)
 endif()

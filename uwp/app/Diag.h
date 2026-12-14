@@ -1,0 +1,48 @@
+// Self-test mode for verifying the app on a machine without a person at the controls: if LocalState\selftest.txt
+// exists, the app plays that input script (upstream's scripts/inputs format, plus "shot <frame>" and
+// "aspect <frame> <0-3>" lines), dumps PNG frames, and writes LocalState\selftest-result.txt before it exits.
+#pragma once
+
+#include "core/Settings.h"
+#include "runtime/m2_board.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace dusa {
+
+class Game;
+class AudioOut;
+class AudioQueue;
+
+// A minimal PNG writer (stored deflate blocks), for 0xAARRGGBB pixels. Returns false if the file cannot be written.
+bool writePng(const std::string& path, const uint32_t* argb, int w, int h);
+
+class Diag {
+public:
+    // dir: LocalState with trailing separator. Active only if selftest.txt is there and parses.
+    bool load(const std::string& dir);
+    bool active() const { return active_; }
+    rt::Inputs inputs(uint64_t frame) const;
+    // The aspect to switch to at this frame, or -1.
+    int aspectAt(uint64_t frame) const;
+    // Called after every game frame. Returns true when the run is complete (the result file has been written).
+    // rel: frames since the script's frame 0 (the game's own count minus the setup run before it).
+    bool onFrame(const Game&, const AudioOut&, const AudioQueue&, double wallSeconds, uint64_t rel);
+    void note(const std::string& line) { notes_.push_back(line); }
+
+private:
+    struct Impl;
+    std::shared_ptr<Impl> p_;
+    bool active_ = false;
+    std::vector<std::string> notes_;
+    std::string dir_;
+    double t0_ = -1, lastT_ = 0, worst_ = 0, sum_ = 0;
+    uint64_t n_ = 0, run0_ = 0;
+    std::vector<std::string> shots_;
+    bool finished_ = false;
+};
+
+} // namespace dusa
