@@ -40,8 +40,8 @@ Follow [docs/xbox-deploy.md](docs/xbox-deploy.md): turn on Developer Mode, insta
 | Gear up / down | RB / LB |
 | Views 1 to 4 | A, B, X, Y |
 | Start | Menu |
-| Insert coin | Hold Menu + View together for 1 second (either order) |
-| Pause menu | Tap View (it opens when you let go) |
+| Insert coin | View |
+| Pause menu | Tap Menu (it opens when you let go; Pause shares Menu with Start by default) |
 | Show or hide the speed overlay | Hold Menu + View for 3 seconds |
 
 The pause menu has Resume, Settings, Reset game, **Open test menu** (the game's own service menu: set free play and difficulty there, it is saved) and Quit to title. Menus use the D-pad or left stick, **A** to select and **B** to go back; **LB / RB** change tabs in Settings.

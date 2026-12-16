@@ -81,7 +81,8 @@ Settings defaultSettings() {
     b(Act::View3, Pad::X);
     b(Act::View4, Pad::Y);
     b(Act::Start, Pad::Start);
-    b(Act::Pause, Pad::View);
+    b(Act::Coin, Pad::View);
+    b(Act::Pause, Pad::Start);   // shares Menu with Start: Start is held for the game, Pause fires when it is let go
     return s;
 }
 

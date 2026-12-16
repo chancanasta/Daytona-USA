@@ -16,10 +16,10 @@ TEST_CASE("settings defaults match constraints") {
     CHECK(bound(s, Act::View3) == Pad::X);
     CHECK(bound(s, Act::View4) == Pad::Y);
     CHECK(bound(s, Act::Start) == Pad::Start);
-    CHECK(bound(s, Act::Pause) == Pad::View);
+    CHECK(bound(s, Act::Pause) == Pad::Start);   // shares Menu with Start
     CHECK(bound(s, Act::SteerLeft) == Pad::LStickL);
     CHECK(bound(s, Act::SteerRight) == Pad::LStickR);
-    CHECK(bound(s, Act::Coin) == Pad::None);
+    CHECK(bound(s, Act::Coin) == Pad::View);
     CHECK(s.aspect == Aspect::Original);
     CHECK(s.scale == ScaleMode::Fit);
 }

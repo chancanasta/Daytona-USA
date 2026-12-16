@@ -266,6 +266,9 @@ private:
         bool chord = false;
         for (const auto& p : uiPads) chord |= (p.buttons & dusa::padBit(dusa::Pad::Start)) && (p.buttons & dusa::padBit(dusa::Pad::View));
         if (overlayHold_.update(chord, now)) overlayOn_ = !overlayOn_;
+        // Menu is both Start and Pause: letting go of it at the end of this chord must not open the pause menu.
+        chordSuppressPause_ = chord || chordPrev_;
+        chordPrev_ = chord;
 
         if (resumeCheckAt_ > 0 && now >= resumeCheckAt_) resumeCheckAt_ = 0;
 
@@ -318,7 +321,7 @@ private:
     bool playingTick(double now, const std::vector<dusa::PadState>& pads, const std::vector<dusa::WheelState>& wheels) {
         mapper_->setGameState(game_.speed(), game_.spring());
         const dusa::MapResult m = mapper_->map(pads, wheels, now);
-        if (m.pause) { enterPause(); return true; }
+        if (m.pause && !chordSuppressPause_) { enterPause(); return true; }
 
         const int due = clock_->framesDue(nsNow());
         const double t0 = nowSeconds();
@@ -370,7 +373,11 @@ private:
                 break;
             }
             case Screen::RomError:
-                if (dusa::screens::romError(romLines_, first)) startImport();
+                switch (dusa::screens::romError(romLines_, first)) {
+                    case dusa::RomErrorChoice::Retry: startImport(); break;
+                    case dusa::RomErrorChoice::Exit: quit_ = true; break;
+                    default: break;
+                }
                 break;
             case Screen::Title:
                 switch (dusa::screens::title(first)) {
@@ -448,6 +455,7 @@ private:
     std::unique_ptr<dusa::FrameClock> clock_;
     dusa::PerfMeter perf_;
     dusa::HoldToggle overlayHold_{3.0};
+    bool chordPrev_ = false, chordSuppressPause_ = false;
     dusa::OverlayImage overlayImg_;
     rt::TestHold testHold_;
     std::shared_ptr<dusa::ImportJob> importJob_;

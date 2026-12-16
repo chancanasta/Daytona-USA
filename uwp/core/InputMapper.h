@@ -32,7 +32,7 @@ struct WheelState {
 
 struct MapResult {
     rt::Inputs in;
-    bool pause = false; // one-shot: View pressed, or the active device just disconnected
+    bool pause = false; // one-shot: the Pause button let go, or the active device just disconnected
     int gear = 1;       // 1..4
 };
 
@@ -58,15 +58,12 @@ private:
     float steer_ = 0.f, dpadHold_ = 0.f;
     int dpadReleaseFrames_ = 0, runFrames_ = 0, midFrames_ = 0;
     bool seenAnalog_ = false;
-    // edges and chords
+    // edges
     int gear_ = 1;
-    bool heldUp_ = false, heldDown_ = false, heldPause_ = false, chordSeen_ = false;
+    bool heldUp_ = false, heldDown_ = false, heldPause_ = false;
     bool consumeHeld_ = false;   // after rebaseline(): digital buttons count as released until the device shows none held
     bool haveActive_ = false;
     uint64_t activeId_ = 0;
-    double chordStart_ = -1;
-    bool chordFired_ = false;
-    int coinFrames_ = 0;
 };
 
 } // namespace dusa

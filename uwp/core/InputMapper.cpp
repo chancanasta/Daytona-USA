@@ -85,13 +85,10 @@ void InputMapper::rebaseline() {
     haveActive_ = false;
     activeId_ = 0;
     consumeHeld_ = true;
-    heldUp_ = heldDown_ = heldPause_ = chordSeen_ = false;
-    chordStart_ = -1;
-    chordFired_ = false;
-    coinFrames_ = 0;
+    heldUp_ = heldDown_ = heldPause_ = false;
 }
 
-MapResult InputMapper::map(const std::vector<PadState>& pads, const std::vector<WheelState>& wheels, double now) {
+MapResult InputMapper::map(const std::vector<PadState>& pads, const std::vector<WheelState>& wheels, double /*nowSeconds*/) {
     MapResult r;
     // The active device: a wheel if one is connected (the newest), otherwise the most recently used pad.
     const WheelState* w = nullptr;
@@ -160,24 +157,13 @@ MapResult InputMapper::map(const std::vector<PadState>& pads, const std::vector<
     r.in.in1 = uint8_t((r.in.in1 & ~0x70) | (gearValue[gear_] << 4));
     r.gear = gear_;
 
-    // Coin: Start+View held 1 s.
+    // Pause fires when its button is let go. It may be the same button as Start (the default), which the game still sees held.
     const bool startHeld = act(Act::Start) > 0.5f, pauseHeld = act(Act::Pause) > 0.5f;
-    // Pause fires when View is let go, and only if Start was never down during that hold: View then Menu, or Menu then View,
-    // are both the coin chord and must not open the menu.
-    if (pauseHeld && !heldPause_) chordSeen_ = false;
-    if (pauseHeld && startHeld) chordSeen_ = true;
-    if (!pauseHeld && heldPause_ && !chordSeen_) r.pause = true;
+    if (!pauseHeld && heldPause_) r.pause = true;
     heldPause_ = pauseHeld;
-    if (startHeld && pauseHeld) {
-        if (chordStart_ < 0) chordStart_ = now;
-        else if (!chordFired_ && now - chordStart_ >= 1.0) { chordFired_ = true; coinFrames_ = 3; }
-    } else {
-        chordStart_ = -1; chordFired_ = false;
-    }
 
     auto low = [&](uint8_t& port, uint8_t bit, bool on) { if (on) port &= uint8_t(~bit); };
-    low(r.in.in0, 0x01, act(Act::Coin) > 0.5f || coinFrames_ > 0);
-    if (coinFrames_ > 0) --coinFrames_;
+    low(r.in.in0, 0x01, act(Act::Coin) > 0.5f);
     low(r.in.in0, 0x10, startHeld);
     low(r.in.in0, 0x20, act(Act::View1) > 0.5f);
     low(r.in.in0, 0x40, act(Act::View2) > 0.5f);

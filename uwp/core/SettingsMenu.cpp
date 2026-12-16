@@ -60,9 +60,11 @@ void restoreControls(Settings& s) {
 } // namespace
 
 void rebind(Settings& s, Act act, Pad pad) {
+    // Start and Pause may share a button (Pause is the default on Menu, alongside Start); every other pairing is exclusive.
+    auto startOrPause = [](size_t a) { return a == size_t(Act::Start) || a == size_t(Act::Pause); };
     if (pad != Pad::None)
         for (size_t i = 0; i < size_t(Act::kCount); ++i)
-            if (s.bind[i] == pad) s.bind[i] = Pad::None;
+            if (s.bind[i] == pad && !(startOrPause(i) && startOrPause(size_t(act)))) s.bind[i] = Pad::None;
     s.bind[size_t(act)] = pad;
 }
 

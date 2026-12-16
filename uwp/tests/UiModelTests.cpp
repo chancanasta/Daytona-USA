@@ -176,3 +176,19 @@ TEST_CASE("binding an action to a pad input takes it off whichever action had it
     CHECK(s.bind[size_t(Act::Brake)] == Pad::A);
     CHECK(s.bind[size_t(Act::View1)] == Pad::None);                    // no two actions share a button
 }
+
+TEST_CASE("Start and Pause can share a button, in either direction, but no other pair can") {
+    Settings s = defaultSettings();
+    CHECK(s.bind[size_t(Act::Start)] == Pad::Start);
+    CHECK(s.bind[size_t(Act::Pause)] == Pad::Start);                   // the default: Pause is on Menu too
+    rebind(s, Act::Start, Pad::X);                                     // Start moves; Pause stays on Menu
+    CHECK(s.bind[size_t(Act::Pause)] == Pad::Start);
+    CHECK(s.bind[size_t(Act::View3)] == Pad::None);                    // ... and X was taken from View 3
+    rebind(s, Act::Pause, Pad::X);                                     // Pause onto Start's button: both keep it
+    CHECK(s.bind[size_t(Act::Start)] == Pad::X);
+    CHECK(s.bind[size_t(Act::Pause)] == Pad::X);
+    rebind(s, Act::Coin, Pad::X);                                      // any other action takes it from both
+    CHECK(s.bind[size_t(Act::Coin)] == Pad::X);
+    CHECK(s.bind[size_t(Act::Start)] == Pad::None);
+    CHECK(s.bind[size_t(Act::Pause)] == Pad::None);
+}

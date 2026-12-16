@@ -171,7 +171,7 @@ PauseChoice paused(bool first) {
     return r;
 }
 
-bool romError(const std::vector<std::string>& lines, bool first) {
+RomErrorChoice romError(const std::vector<std::string>& lines, bool first) {
     begin("romerror", false);
     const ImVec2 win = ImGui::GetIO().DisplaySize;
     centeredText("DAYTONA USA", win.y * 0.10f, 2.4f, kWhite, true);
@@ -183,12 +183,15 @@ bool romError(const std::vector<std::string>& lines, bool first) {
     }
     ImGui::PopTextWrapPos();
     const float w = columnWidth();
-    listNav(1, first);
+    RomErrorChoice r = RomErrorChoice::None;
+    listNav(2, first);
     placeColumn(win.y * 0.72f);
-    const bool retry = menuButton("TRY AGAIN", w, 0);
-    hints("A  TRY AGAIN");
+    if (menuButton("TRY AGAIN", w, 0)) r = RomErrorChoice::Retry;
+    placeColumn(ImGui::GetCursorPosY());
+    if (menuButton("EXIT", w, 1)) r = RomErrorChoice::Exit;
+    hints("A  SELECT");
     end();
-    return retry;
+    return r;
 }
 
 void busy(const std::string& message, float progress) {

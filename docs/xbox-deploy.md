@@ -38,7 +38,7 @@ powershell -ExecutionPolicy Bypass -File scripts\package-xbox.ps1     # signs it
 
 1. Copy your own `daytona.zip` to the **top folder** of a USB drive (do not unzip it).
 2. Plug the drive into the console and start **Daytona USA** from Dev Home.
-3. On first start the app looks for `daytona.zip` on the drive, checks every file in it, and copies it into its own storage. If something is wrong it says so on screen: no USB drive, no `daytona.zip` in the top folder, or which files are missing or wrong. Fix the drive and press **A** to try again.
+3. On first start the app looks for `daytona.zip` on the drive, checks every file in it, and copies it into its own storage. If something is wrong it says so on screen: no USB drive, no `daytona.zip` in the top folder, or which files are missing or wrong. Fix the drive and choose **Try again**, or choose **Exit** to close the app.
 4. After the import you can unplug the drive. The app does not need it again.
 
 Then there is a pause of a few seconds on a "Setting up" screen the first time only, while the game sets itself up as a single cabinet; after that you reach the title screen.
@@ -63,7 +63,7 @@ AUDIO 71MS R1.003 UND 0   audio queued, playback ratio, underruns since the app 
 1. Start the app and let the attract mode run for a minute with the overlay on. Write down the four lines.
 2. Insert a coin and start (controls below), pick any course and play **two full races**, glancing at the overlay during each. Note the worst `MS MAX`, the lowest `FPS`, and `UND` at the end of each race.
 
-   Controls: left stick steers, **RT** accelerator, **LT** brake, **RB / LB** gear up / down, **A B X Y** the four views, **Menu** is Start. **Coin: hold Menu + View for 1 second.** (The overlay chord is the same two buttons held for 3 seconds, so showing the overlay inserts a coin on the way. That is harmless.) **View** on its own opens the pause menu.
+   Controls: left stick steers, **RT** accelerator, **LT** brake, **RB / LB** gear up / down, **A B X Y** the four views, **Menu** is Start. **View** inserts a coin. Tapping **Menu** opens the pause menu (it shares the button with Start; Start and Pause are the only two actions that may share one). The overlay chord is View + Menu held for 3 seconds; it inserts a coin and starts on the way, which is harmless, and does not open the pause menu.
 3. Do this at the original 4:3 aspect, then repeat the whole test at 16:9 (Pause > Settings > Display > Aspect).
 
 **Pass:** FPS stays at 57.5 (a dip to 56 for a moment is fine), `MS MAX` stays well under 17.4, `UND` stays 0 during races, the app does not crash. Both aspects.
