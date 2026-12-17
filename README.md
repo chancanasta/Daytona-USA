@@ -1,4 +1,5 @@
 # Daytona USA for Xbox Series S
+<img width="1300" height="1960" alt="app_walkthrough" src="https://github.com/user-attachments/assets/84bb411c-3bf9-483a-a923-247dccca457e" />
 
 A self-contained Xbox app (UWP, Developer Mode) that runs the 1994 arcade game **Daytona USA** natively. It has its own title screen, pause menu, settings and controller mapping. There is no emulator to install.
 
