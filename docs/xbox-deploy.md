@@ -44,30 +44,3 @@ powershell -ExecutionPolicy Bypass -File scripts\package-xbox.ps1     # signs it
 Then there is a pause of a few seconds on a "Setting up" screen the first time only, while the game sets itself up as a single cabinet; after that you reach the title screen.
 
 If you prefer, Device Portal > **File explorer** > `LocalAppData` > `DaytonaUSA.Personal_dm8dpzdmcqsqp` > `LocalState` > `roms` will also take `daytona.zip` directly (create `roms` if needed). `LocalState\app-log.txt` records why an import or start failed.
-
-## 5. The speed test (Task 7 go/no-go)
-
-What has to be true on the Series S: **57.5 game frames per second, steady; no audio underruns in a race; no crash.** The PC build does all of that with a lot of headroom, but a PC says nothing about the console's CPU, so this test decides whether the project goes on.
-
-**The overlay.** Hold **View + Menu together for 3 seconds** (any controller). Four lines appear at the top left. Hold again for 3 s to hide it.
-
-```
-FPS 57.5                  game frames per second (target 57.5)
-MS 8.3 MAX 12.9           ms to run one game frame: average, worst (budget 17.4)
-DUE 0:3 1:55 2:2          display ticks in the last second that needed 0, 1 or 2 game frames
-AUDIO 71MS R1.003 UND 0   audio queued, playback ratio, underruns since the app started
-```
-
-**What to do** (about 15 minutes):
-
-1. Start the app and let the attract mode run for a minute with the overlay on. Write down the four lines.
-2. Insert a coin and start (controls below), pick any course and play **two full races**, glancing at the overlay during each. Note the worst `MS MAX`, the lowest `FPS`, and `UND` at the end of each race.
-
-   Controls: left stick steers, **RT** accelerator, **LT** brake, **RB / LB** gear up / down, **A B X Y** the four views, **Menu** is Start. **View** inserts a coin. Tapping **Menu** opens the pause menu (it shares the button with Start; Start and Pause are the only two actions that may share one). The overlay chord is View + Menu held for 3 seconds; it inserts a coin and starts on the way, which is harmless, and does not open the pause menu.
-3. Do this at the original 4:3 aspect, then repeat the whole test at 16:9 (Pause > Settings > Display > Aspect).
-
-**Pass:** FPS stays at 57.5 (a dip to 56 for a moment is fine), `MS MAX` stays well under 17.4, `UND` stays 0 during races, the app does not crash. Both aspects.
-
-**Fail:** anything else. Do not carry on building: send the overlay numbers (and which screen you were on) and the work stops there until we agree what to do.
-
-Also worth noting for the report: whether the picture looks right (nothing missing, correct colours), whether the sound is clean, whether the controls react, and whether the overlay chord works.
